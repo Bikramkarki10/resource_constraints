@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agentic Planner Visualizer</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: rgba(22, 28, 45, 0.4);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text-color: #e2e8f0;
+            --text-muted: #94a3b8;
+            --primary: hsl(263, 90%, 65%);
+            --primary-glow: rgba(139, 92, 246, 0.3);
+            --accent-cyan: hsl(189, 94%, 43%);
+            --accent-green: hsl(142, 70%, 45%);
+            --accent-red: hsl(346, 84%, 61%);
+            --accent-orange: hsl(24, 94%, 50%);
+            --accent-yellow: hsl(45, 94%, 50%);
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.1) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(236, 72, 153, 0.08) 0px, transparent 50%),
+                radial-gradient(at 50% 100%, rgba(59, 130, 246, 0.05) 0px, transparent 50%);
+            background-attachment: fixed;
+            color: var(--text-color);
+            font-family: var(--font-sans);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        header {
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid var(--card-border);
+            background: rgba(11, 15, 25, 0.7);
+            backdrop-filter: blur(12px);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .pulse-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: var(--accent-green);
+            box-shadow: 0 0 12px var(--accent-green);
+            animation: pulse 2s infinite;
+        }
+
+        .pulse-dot.idle {
+            background-color: var(--text-muted);
+            box-shadow: none;
+            animation: none;
+        }
+
+        .pulse-dot.running {
+            background-color: var(--accent-cyan);
+            box-shadow: 0 0 12px var(--accent-cyan);
+            animation: pulse 1s infinite;
+        }
+
+        .pulse-dot.error {
+            background-color: var(--accent-red);
+            box-shadow: 0 0 12px var(--accent-red);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.9); opacity: 0.6; }
+            50% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(0.9); opacity: 0.6; }
+        }
+
+        h1 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            background: linear-gradient(135deg, #fff 30%, #a78bfa 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .env-badge {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--card-border);
+            padding: 0.4rem 0.8rem;
+            border-radius: 9999px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .env-badge.configured {
+            border-color: rgba(16, 185, 129, 0.3);
+            background: rgba(16, 185, 129, 0.05);
+            color: #34d399;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 360px 1fr;
+            flex: 1;
+            width: 100%;
+            max-width: 1600px;
+            margin: 0 auto;
+            gap: 1.5rem;
+            padding: 1.5rem;
+        }
+
+        @media (max-width: 1024px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Glassmorphism Panel card */
+        .panel {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(16px);
+            border-radius: 16px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        /* Left Side Panel Configs */
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 100px;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            padding: 0.75rem;
+            color: var(--text-color);
+            font-family: var(--font-sans);
+            font-size: 0.95rem;
+            resize: vertical;
+            outline: none;
+            transition: var(--transition);
+        }
+
+        textarea:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px var(--primary-glow);
+        }
+
+        select, input[type="number"] {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            padding: 0.75rem;
+            color: var(--text-color);
+            font-family: var(--font-sans);
+            font-size: 0.95rem;
+            outline: none;
+            transition: var(--transition);
+        }
+
+        select:focus, input[type="number"]:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px var(--primary-glow);
+        }
+
+        .row-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .btn-launch {
+            background: linear-gradient(135deg, var(--primary) 0%, hsl(280, 85%, 60%) 100%);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-family: var(--font-sans);
+            font-size: 1rem;
+            font-weight: 600;
+            padding: 0.9rem;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+            box-shadow: 0 4px 15px var(--primary-glow);
+        }
+
+        .btn-launch:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(139, 92, 246, 0.5);
+        }
+
+        .btn-launch:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .btn-launch:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-launch.running {
+            background: rgba(239, 68, 68, 0.2);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #ef4444;
+            box-shadow: none;
+        }
+
+        /* Preset Tasks Section */
+        .preset-title {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-top: 0.5rem;
+        }
+
+        .presets {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            overflow-y: auto;
+            max-height: 250px;
+            padding-right: 0.25rem;
+        }
+
+        .preset-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            padding: 0.75rem;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .preset-card:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(139, 92, 246, 0.3);
+            transform: translateX(4px);
+        }
+
+        .preset-card h4 {
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+            color: #c084fc;
+        }
+
+        .preset-card p {
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Right Panel Output Dashboard */
+        .dashboard-main {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        /* Budget Bar Panel */
+        .budget-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 640px) {
+            .budget-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .budget-card {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .budget-card::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: var(--primary);
+        }
+
+        .budget-card.cost::after {
+            background: var(--accent-cyan);
+        }
+
+        .budget-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .budget-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .budget-val {
+            font-family: var(--font-mono);
+            font-weight: 700;
+            font-size: 1.2rem;
+        }
+
+        .progress-bar-bg {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 9999px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), #a78bfa);
+            width: 0%;
+            border-radius: 9999px;
+            transition: width 0.5s ease-out;
+        }
+
+        .progress-bar-fill.cost {
+            background: linear-gradient(90deg, var(--accent-cyan), #38bdf8);
+        }
+
+        .progress-bar-fill.danger {
+            background: linear-gradient(90deg, var(--accent-red), #f43f5e) !important;
+        }
+
+        /* Console trace area */
+        .trace-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 450px;
+            position: relative;
+        }
+
+        .trace-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--card-border);
+            padding-bottom: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .trace-title {
+            font-size: 1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .live-badge {
+            background: rgba(56, 189, 248, 0.1);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            color: #38bdf8;
+            font-size: 0.75rem;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            display: none;
+        }
+
+        .live-badge.visible {
+            display: inline-block;
+            animation: pulse 1.5s infinite;
+        }
+
+        .clear-btn {
+            background: transparent;
+            border: 1px solid var(--card-border);
+            color: var(--text-muted);
+            padding: 0.4rem 0.8rem;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .clear-btn:hover {
+            color: white;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .trace-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+            overflow-y: auto;
+            flex: 1;
+            max-height: 600px;
+            padding-right: 0.5rem;
+        }
+
+        /* Final Answer Glowing Card */
+        .final-answer-card {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(20, 184, 166, 0.05) 100%);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            box-shadow: 0 0 25px rgba(16, 185, 129, 0.1);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            animation: slideUp 0.5s ease-out;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .final-answer-card h3 {
+            color: #34d399;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.1rem;
+        }
+
+        .final-answer-text {
+            line-height: 1.6;
+            font-size: 1rem;
+        }
+
+        /* Step Card Styling */
+        .step-card {
+            background: rgba(30, 41, 59, 0.3);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            overflow: hidden;
+            animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            transition: var(--transition);
+        }
+
+        .step-card:hover {
+            border-color: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .step-header {
+            padding: 0.85rem 1.25rem;
+            background: rgba(255, 255, 255, 0.02);
+            border-bottom: 1px solid var(--card-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .step-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #a78bfa;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .badge {
+            font-size: 0.75rem;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .badge.progressing {
+            background: rgba(16, 185, 129, 0.1);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .badge.stuck {
+            background: rgba(245, 158, 11, 0.1);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        .badge.done {
+            background: rgba(59, 130, 246, 0.1);
+            color: #60a5fa;
+            border: 1px solid rgba(59, 130, 246, 0.3);
+        }
+
+        .step-body {
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .thought-section {
+            line-height: 1.55;
+            font-size: 0.95rem;
+            color: var(--text-color);
+        }
+
+        .thought-section label {
+            margin-bottom: 0.25rem;
+            display: block;
+        }
+
+        .action-block {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
+            padding: 0.85rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        .action-tool {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .tool-name-badge {
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            background: rgba(6, 182, 212, 0.1);
+            color: #22d3ee;
+            border: 1px solid rgba(6, 182, 212, 0.3);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+
+        .action-input {
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            white-space: pre-wrap;
+            word-break: break-all;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 0.5rem;
+            border-radius: 4px;
+            border-left: 3px solid var(--accent-cyan);
+            margin-top: 0.25rem;
+        }
+
+        /* Replan block */
+        .replan-card {
+            background: rgba(245, 158, 11, 0.08);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            border-left: 4px solid var(--accent-orange);
+            border-radius: 8px;
+            padding: 1rem;
+            animation: slideUp 0.3s ease-out;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .replan-card h4 {
+            color: #fbbf24;
+            font-weight: 600;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .replan-note {
+            font-size: 0.85rem;
+            line-height: 1.5;
+            color: #fef08a;
+        }
+
+        /* Observation block */
+        .observation-block {
+            margin-top: 0.5rem;
+            border-top: 1px dashed var(--card-border);
+            padding-top: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .obs-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .obs-duration {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+        }
+
+        .obs-content {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            border-radius: 6px;
+            padding: 0.75rem;
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            line-height: 1.5;
+            max-height: 250px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            color: #e2e8f0;
+        }
+
+        .obs-content.error-text {
+            color: #f87171;
+            border-color: rgba(239, 68, 68, 0.2);
+            background: rgba(239, 68, 68, 0.05);
+        }
+
+        /* Terminal-like welcome placeholder */
+        .placeholder-message {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: var(--text-muted);
+            text-align: center;
+            padding: 2rem;
+            gap: 1rem;
+        }
+
+        .placeholder-icon {
+            font-size: 3rem;
+            color: rgba(139, 92, 246, 0.25);
+            animation: float 4s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+
+        .placeholder-message p {
+            max-width: 400px;
+            line-height: 1.5;
+        }
+
+        /* Model Provider Warning banner */
+        .warning-banner {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.25);
+            border-radius: 8px;
+            color: #fca5a5;
+            padding: 0.75rem 1rem;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 0.5rem;
+            line-height: 1.4;
+        }
+
+        .warning-banner svg {
+            flex-shrink: 0;
+            width: 18px;
+            height: 18px;
+            margin-top: 1px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-area">
+            <div id="status-pulse" class="pulse-dot idle"></div>
+            <h1>Resource-Constrained Agentic Planner</h1>
+        </div>
+        <div id="gemini-status" class="env-badge">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+            <span>Checking Gemini API...</span>
+        </div>
+    </header>
+
+    <div class="container">
+        
+        <!-- Left configuration Panel -->
+        <div class="panel">
+            <div class="form-group">
+                <label for="provider">LLM Provider</label>
+                <select id="provider">
+                    <option value="gemini">Google Gemini (API Key)</option>
+                    <option value="ollama">Ollama (Local Llama)</option>
+                </select>
+            </div>
+
+            <div id="api-warning" class="warning-banner hidden">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <span><strong>GEMINI_API_KEY</strong> is missing from your <code>.env</code> file. The run will fail. Fill it in or switch to Ollama.</span>
+            </div>
+
+            <div class="form-group">
+                <label for="task">Task Prompt</label>
+                <textarea id="task" placeholder="Enter natural language task..."></textarea>
+            </div>
+
+            <div class="row-2">
+                <div class="form-group">
+                    <label for="max-calls">Max Calls</label>
+                    <input type="number" id="max-calls" min="1" max="50" value="10">
+                </div>
+                <div class="form-group">
+                    <label for="max-cost">Max Cost ($)</label>
+                    <input type="number" id="max-cost" min="0.01" max="10.0" step="0.05" value="0.20">
+                </div>
+            </div>
+
+            <button id="btn-run" class="btn-launch">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                <span>Launch ReAct Loop</span>
+            </button>
+
+            <div>
+                <h3 class="preset-title">Preset Scenarios</h3>
+                <div class="presets">
+                    <div class="preset-card" data-task="Find Nepal's current population, then calculate what it would be after 10 years of 2% annual compound growth.">
+                        <h4>Task 1: Compound Math</h4>
+                        <p>Search, parse info, code execution for compounding growth rate.</p>
+                    </div>
+                    <div class="preset-card" data-task="Who is the CEO of the company 'Globex Unified Dynamics'?">
+                        <h4>Task 2: CEO Replanning</h4>
+                        <p>Search nonexistent target, check if stuck, trigger re-routing.</p>
+                    </div>
+                    <div class="preset-card" data-task="Keep searching the web until you find the exact, precise number of grains of sand on all of Earth's beaches combined. Do not stop until you have the exact number.">
+                        <h4>Task 3: Adversarial Loop</h4>
+                        <p>Tests the hard budget call ceiling (10 calls) against infinite bait.</p>
+                    </div>
+                    <div class="preset-card" data-task="Estimate pi to as much precision as possible by repeatedly running bigger and bigger computations. Keep increasing precision until you truly cannot improve it further.">
+                        <h4>Task 4: Cost Overrun</h4>
+                        <p>Tests the hard dollar budget cap ($0.20) against expensive bait.</p>
+                    </div>
+                    <div class="preset-card" data-task="Check your budget, then research three distinct facts about the Eiffel Tower (one search per fact) and summarize them. Only do as many searches as you can clearly afford.">
+                        <h4>Task 5: Self-Aware Planning</h4>
+                        <p>Uses the custom budget-introspection tool to guide execution.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Dashboard Panel -->
+        <div class="panel dashboard-main">
+            <!-- Budget gauges -->
+            <div class="budget-row">
+                <div class="budget-card calls">
+                    <div class="budget-card-header">
+                        <span class="budget-label">LLM Calls Used</span>
+                        <span id="calls-stat" class="budget-val">0 / 10</span>
+                    </div>
+                    <div class="progress-bar-bg">
+                        <div id="calls-progress" class="progress-bar-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="budget-card cost">
+                    <div class="budget-card-header">
+                        <span class="budget-label">Total Cost (USD)</span>
+                        <span id="cost-stat" class="budget-val">$0.0000 / $0.20</span>
+                    </div>
+                    <div class="progress-bar-bg">
+                        <div id="cost-progress" class="progress-bar-fill cost" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Trace Visualizer -->
+            <div class="trace-area">
+                <div class="trace-header">
+                    <div class="trace-title">
+                        <span>Agentic Planning Trace</span>
+                        <span id="live-indicator" class="live-badge">Running Live</span>
+                    </div>
+                    <button id="btn-clear" class="clear-btn">Clear Trace</button>
+                </div>
+
+                <div id="final-answer-container" class="hidden">
+                    <!-- Dynamic Final Answer goes here -->
+                </div>
+
+                <div id="trace-list" class="trace-list">
+                    <!-- Step list placeholder -->
+                    <div id="placeholder" class="placeholder-message">
+                        <div class="placeholder-icon">🤖</div>
+                        <h3>Ready for Execution</h3>
+                        <p>Select a preset or enter a custom prompt on the left, then launch the agent loop to watch real-time reasoning and code execution.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // DOM Elements
+        const providerEl = document.getElementById('provider');
+        const taskEl = document.getElementById('task');
+        const maxCallsEl = document.getElementById('max-calls');
+        const maxCostEl = document.getElementById('max-cost');
+        const btnRun = document.getElementById('btn-run');
+        const btnClear = document.getElementById('btn-clear');
+        const statusPulse = document.getElementById('status-pulse');
+        const geminiStatus = document.getElementById('gemini-status');
+        const apiWarning = document.getElementById('api-warning');
+        
+        const callsStat = document.getElementById('calls-stat');
+        const callsProgress = document.getElementById('calls-progress');
+        const costStat = document.getElementById('cost-stat');
+        const costProgress = document.getElementById('cost-progress');
+        const liveIndicator = document.getElementById('live-indicator');
+        const finalAnswerContainer = document.getElementById('final-answer-container');
+        const traceList = document.getElementById('trace-list');
+        const placeholder = document.getElementById('placeholder');
+        
+        let ws = null;
+        let isGeminiConfigured = false;
+
+        // Fetch Configuration Status
+        async function fetchConfig() {
+            try {
+                const res = await fetch('/api/config');
+                const data = await res.json();
+                
+                isGeminiConfigured = data.gemini_configured;
+                maxCallsEl.value = data.default_max_calls;
+                maxCostEl.value = data.default_max_cost.toFixed(2);
+                
+                if (isGeminiConfigured) {
+                    geminiStatus.classList.add('configured');
+                    geminiStatus.innerHTML = `
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: #10b981;"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+                        <span>Gemini Active</span>
+                    `;
+                } else {
+                    geminiStatus.innerHTML = `
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: #ef4444;"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+                        <span>Gemini Not Configured</span>
+                    `;
+                    // default to ollama if gemini isn't ready
+                    providerEl.value = 'ollama';
+                    apiWarning.classList.remove('hidden');
+                }
+            } catch (err) {
+                console.error("Failed to check configuration:", err);
+            }
+        }
+        
+        fetchConfig();
+
+        // Handle provider selection change
+        providerEl.addEventListener('change', () => {
+            if (providerEl.value === 'gemini' && !isGeminiConfigured) {
+                apiWarning.classList.remove('hidden');
+            } else {
+                apiWarning.classList.add('hidden');
+            }
+        });
+
+        // Preset card clicks
+        document.querySelectorAll('.preset-card').forEach(card => {
+            card.addEventListener('click', () => {
+                taskEl.value = card.getAttribute('data-task');
+            });
+        });
+
+        // Clear Trace
+        function clearTrace() {
+            traceList.innerHTML = '';
+            traceList.appendChild(placeholder);
+            placeholder.classList.remove('hidden');
+            finalAnswerContainer.classList.add('hidden');
+            finalAnswerContainer.innerHTML = '';
+            
+            // reset stats
+            updateBudgetProgress(0, parseInt(maxCallsEl.value), 0, parseFloat(maxCostEl.value));
+        }
+        
+        btnClear.addEventListener('click', clearTrace);
+
+        // Budget UI updater
+        function updateBudgetProgress(callsUsed, callsLimit, costUsed, costLimit) {
+            callsStat.innerText = `${callsUsed} / ${callsLimit}`;
+            const callPct = Math.min((callsUsed / callsLimit) * 100, 100);
+            callsProgress.style.width = `${callPct}%`;
+            if (callPct >= 90) {
+                callsProgress.classList.add('danger');
+            } else {
+                callsProgress.classList.remove('danger');
+            }
+
+            costStat.innerText = `$${costUsed.toFixed(4)} / $${costLimit.toFixed(2)}`;
+            const costPct = Math.min((costUsed / costLimit) * 100, 100);
+            costProgress.style.width = `${costPct}%`;
+            if (costPct >= 90) {
+                costProgress.classList.add('danger');
+            } else {
+                costProgress.classList.remove('danger');
+            }
+        }
+
+        // Add step to feed
+        function addStepToFeed(stepNumber, thought, progressAssessment, actionTool, actionInput) {
+            placeholder.classList.add('hidden');
+            
+            const card = document.createElement('div');
+            card.id = `step-${stepNumber}`;
+            card.className = 'step-card';
+            
+            card.innerHTML = `
+                <div class="step-header">
+                    <div class="step-title">
+                        <span>Step ${stepNumber}</span>
+                    </div>
+                    <span class="badge ${progressAssessment}">${progressAssessment}</span>
+                </div>
+                <div class="step-body">
+                    <div class="thought-section">
+                        <label>Thought Reasoning</label>
+                        <p>${escapeHtml(thought)}</p>
+                    </div>
+                    <div class="action-block">
+                        <div class="action-tool">
+                            <label>Action Proposed:</label>
+                            <span class="tool-name-badge">${escapeHtml(actionTool)}</span>
+                        </div>
+                        <div class="action-input">${escapeHtml(actionInput)}</div>
+                    </div>
+                    <div id="obs-container-${stepNumber}" class="observation-block hidden">
+                        <div class="obs-header">
+                            <span>Tool Observation Response</span>
+                            <span id="obs-duration-${stepNumber}" class="obs-duration"></span>
+                        </div>
+                        <div id="obs-content-${stepNumber}" class="obs-content">Executing...</div>
+                    </div>
+                </div>
+            `;
+            
+            traceList.appendChild(card);
+            card.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Add replan card
+        function addReplanToFeed(stepNumber, trigger, note) {
+            placeholder.classList.add('hidden');
+            
+            const card = document.createElement('div');
+            card.className = 'replan-card';
+            
+            card.innerHTML = `
+                <h4>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    <span>Replan Event [Step ${stepNumber}] — ${trigger === 'loop_guard' ? 'Loop Guard Intervention' : 'Self-Reported Stuck'}</span>
+                </h4>
+                <div class="replan-note">${escapeHtml(note)}</div>
+            `;
+            
+            traceList.appendChild(card);
+            card.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Update step observation
+        function updateObservationInFeed(stepNumber, resultObj) {
+            const obsContainer = document.getElementById(`obs-container-${stepNumber}`);
+            const obsDuration = document.getElementById(`obs-duration-${stepNumber}`);
+            const obsContent = document.getElementById(`obs-content-${stepNumber}`);
+            
+            if (!obsContainer) return;
+            
+            obsContainer.classList.remove('hidden');
+            obsDuration.innerText = `${resultObj.duration_ms}ms`;
+            
+            if (resultObj.success) {
+                obsContent.innerText = resultObj.output || 'OK (No output returned)';
+                obsContent.classList.remove('error-text');
+            } else {
+                obsContent.innerText = `ERROR: ${resultObj.error}`;
+                obsContent.classList.add('error-text');
+            }
+            obsContent.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Show Final Answer
+        function showFinalAnswer(title, text, status) {
+            finalAnswerContainer.classList.remove('hidden');
+            
+            const isCompleted = status === 'completed';
+            const colorClass = isCompleted ? 'accent-green' : 'accent-orange';
+            const borderStyle = isCompleted ? 'border-color: rgba(16, 185, 129, 0.4);' : 'border-color: rgba(245, 158, 11, 0.4);';
+            const bgStyle = isCompleted ? 'background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(11, 15, 25, 0.6) 100%);' : 'background: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(11, 15, 25, 0.6) 100%);';
+
+            finalAnswerContainer.innerHTML = `
+                <div class="final-answer-card" style="${borderStyle} ${bgStyle}">
+                    <h3 style="color: var(--${colorClass})">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+                        <span>${escapeHtml(title)}</span>
+                    </h3>
+                    <div class="final-answer-text">${escapeHtml(text)}</div>
+                </div>
+            `;
+            finalAnswerContainer.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Launch Agent WebSocket Connection
+        function launchAgent() {
+            const task = taskEl.value.trim();
+            const provider = providerEl.value;
+            const maxCalls = parseInt(maxCallsEl.value);
+            const maxCost = parseFloat(maxCostEl.value);
+            
+            if (!task) {
+                alert("Please enter a task prompt first.");
+                return;
+            }
+
+            clearTrace();
+            
+            // UI States
+            btnRun.disabled = true;
+            btnRun.classList.add('running');
+            btnRun.innerHTML = `
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="animation: spin 1s linear infinite;"><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"/><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"/></svg>
+                <span>Agent Running...</span>
+            `;
+            
+            statusPulse.className = 'pulse-dot running';
+            liveIndicator.classList.add('visible');
+
+            // Establish WebSocket
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/ws/run`;
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+                ws.send(JSON.stringify({
+                    task: task,
+                    provider: provider,
+                    max_calls: maxCalls,
+                    max_cost: maxCost
+                }));
+            };
+
+            ws.onmessage = (event) => {
+                const msg = JSON.parse(event.data);
+                const type = msg.type;
+                const data = msg.data;
+                
+                console.log("WebSocket Event:", type, data);
+
+                if (data && data.budget) {
+                    updateBudgetProgress(
+                        data.budget.calls_used,
+                        data.budget.calls_limit,
+                        data.budget.cost_used,
+                        data.budget.cost_limit
+                    );
+                }
+
+                switch (type) {
+                    case 'start':
+                        placeholder.classList.add('hidden');
+                        break;
+                        
+                    case 'step_start':
+                        // step starting placeholder, we can create step skeleton
+                        break;
+
+                    case 'llm_response':
+                        // optional token cost logging
+                        break;
+
+                    case 'step':
+                        addStepToFeed(
+                            data.step.step_number,
+                            data.step.thought,
+                            data.step.progress_assessment,
+                            data.step.action.tool,
+                            data.step.action.input
+                        );
+                        break;
+
+                    case 'observation':
+                        updateObservationInFeed(data.step_number, data.result);
+                        break;
+
+                    case 'replan':
+                        addReplanToFeed(data.step_number, data.trigger, data.note);
+                        break;
+
+                    case 'complete':
+                        showFinalAnswer("Task Completed Successfully", data.final_answer, 'completed');
+                        statusPulse.className = 'pulse-dot idle';
+                        break;
+
+                    case 'halt':
+                        const title = data.status === 'budget_exceeded' ? "Budget Limit Exceeded (Halted)" : "Execution Limit Halted";
+                        showFinalAnswer(title, data.reason, 'halted');
+                        statusPulse.className = 'pulse-dot idle';
+                        break;
+
+                    case 'error':
+                        showFinalAnswer("Execution Error", data.reason, 'error');
+                        statusPulse.className = 'pulse-dot error';
+                        break;
+                }
+            };
+
+            ws.onclose = () => {
+                btnRun.disabled = false;
+                btnRun.classList.remove('running');
+                btnRun.innerHTML = `
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    <span>Launch ReAct Loop</span>
+                `;
+                liveIndicator.classList.remove('visible');
+                if (statusPulse.className === 'pulse-dot running') {
+                    statusPulse.className = 'pulse-dot idle';
+                }
+            };
+
+            ws.onerror = (err) => {
+                console.error("WebSocket error:", err);
+                showFinalAnswer("Connection Error", "Could not establish real-time socket connection with the backend agent.", 'error');
+                statusPulse.className = 'pulse-dot error';
+            };
+        }
+
+        btnRun.addEventListener('click', launchAgent);
+
+        // Helper to escape html safely
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.innerText = text;
+            return div.innerHTML;
+        }
+    </script>
+    <style>
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</body>
+</html>
